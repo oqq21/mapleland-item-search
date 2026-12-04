@@ -22,7 +22,7 @@ from your_app.gui.compact_layout import COMPACT_CSS
 ROOT=Path(__file__).resolve().parent
 CATALOG_PATH=ROOT/'resources/item_catalog.json'
 CATALOG_REVISION=CATALOG_PATH.stat().st_mtime_ns
-APP_BUILD="2026-11-28-search-v22-recognized-gem-price"
+APP_BUILD="2026-12-04-search-v23-neotokyo-catalog"
 st.set_page_config(page_title="메랜 아이템검색",layout="wide",initial_sidebar_state="collapsed")
 st.html(COMPACT_CSS)
 st.html('<script>'+(ROOT/'your_app/gui/korean_input.js').read_text(encoding='utf-8')+'</script>',unsafe_allow_javascript=True)
@@ -83,7 +83,8 @@ if st.session_state.request_search:
         include_gems=marker_gem_filter!='무보석' and (marker_gem_filter=='유보석' or st.session_state.packet_include_gems)
         if not query and not tokens:raise ValueError('아이템명 또는 스탯 조건을 입력해주세요.')
         matched=items.loc[mask_for_item_query(items,query)] if query else items
-        matched=matched.loc[pd.to_numeric(matched.itemCode,errors='coerce').between(1000000,1999999)]
+        if not query or conditions:
+            matched=matched.loc[pd.to_numeric(matched.itemCode,errors='coerce').between(1000000,1999999)]
         if query=='단도' or any(c.name=='단도' for c in conditions):
             matched=matched.loc[pd.to_numeric(matched.get('힘',pd.Series(0,index=matched.index)),errors='coerce').fillna(0).ne(0)]
         codes=tuple(sorted(set(matched.itemCode.astype(int))))

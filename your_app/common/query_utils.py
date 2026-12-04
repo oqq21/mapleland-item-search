@@ -23,7 +23,7 @@ ICARUS_CLOAK_CODES = {"회피": 1102054, "이속": 1102055, "점프": 1102056}
 def _normalize_search_text(value: str) -> str:
     """Ignore whitespace and punctuation while preserving text inside brackets."""
     return re.sub(
-        r"[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]+",
+        r"[^0-9a-zγσω가-힣ㄱ-ㅎㅏ-ㅣ]+",
         "",
         str(value or "").lower(),
     )

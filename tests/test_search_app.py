@@ -6,6 +6,26 @@ from streamlit.testing.v1 import AppTest
 from your_app.common.remote_data import DataSnapshot
 from tests.test_search_v2 import row
 
+
+def test_name_search_distinguishes_nano_plant_variants(tmp_path, monkeypatch):
+    import your_app.common.remote_data as remote
+    root = Path(__file__).resolve().parents[1]
+    code_sigma, code_omega = 4032167, 4032168
+    pd.DataFrame([
+        row(itemCode=code_sigma, status='completed', sheet='기타_제작재료', quantity=2),
+        row(itemCode=code_omega, status='completed', sheet='기타_제작재료', quantity=1),
+    ]).to_parquet(tmp_path / 'packet_completed.parquet')
+    (tmp_path / 'gem_prices.json').write_text('{}', encoding='utf-8')
+    monkeypatch.setattr(remote, 'get_search_snapshot', lambda *a, **k: DataSnapshot('nano-fixture', '2026-12-04', tmp_path))
+    app = AppTest.from_file(str(root / 'streamlit_app.py'), default_timeout=30).run()
+
+    app.text_input(key='query').set_value('나노 플랜트(Ω)')
+    next(button for button in app.button if button.label == '검색').click().run()
+
+    assert not app.exception
+    assert app.session_state['rows'].itemCode.tolist() == [code_omega]
+
+
 def test_search_history_pagination_and_no_market_api(tmp_path,monkeypatch):
     import your_app.common.remote_data as remote
     import requests
