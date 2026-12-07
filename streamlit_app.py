@@ -14,15 +14,16 @@ from your_app.common.query_utils import mask_for_item_query, _ensure_cache_colum
 from your_app.common.stat_query import parse_tokens, split_search_markers
 from your_app.common.display_format import price_in_man
 from your_app.common.site_links import search_page_url
-from your_app.domain.search_rules import context_for_query, gem_costs, number, parse_calculator_gems
-from your_app.processing.packet_search import search_packet_data, packet_view, format_stat_text, GEM_OPTION_LABELS, BASE_COLUMNS, filter_display_rows
+from your_app.domain.search_rules import context_for_query, gem_costs, parse_calculator_gems
+from your_app.processing.packet_search import search_packet_data, packet_view, GEM_OPTION_LABELS, filter_display_rows
+from your_app.gui.item_summary import representative_item, render_basic_stats
 from your_app.gui.search_table import render_table
 from your_app.gui.compact_layout import COMPACT_CSS
 
 ROOT=Path(__file__).resolve().parent
 CATALOG_PATH=ROOT/'resources/item_catalog.json'
 CATALOG_REVISION=CATALOG_PATH.stat().st_mtime_ns
-APP_BUILD="2026-12-04-search-v23-neotokyo-catalog"
+APP_BUILD="2026-12-07-search-v24-item-stats-time"
 st.set_page_config(page_title="메랜 아이템검색",layout="wide",initial_sidebar_state="collapsed")
 st.html(COMPACT_CSS)
 st.html('<script>'+(ROOT/'your_app/gui/korean_input.js').read_text(encoding='utf-8')+'</script>',unsafe_allow_javascript=True)
@@ -94,6 +95,7 @@ if st.session_state.request_search:
                 rows,duplicates=run_search(str(snapshot.directory.resolve()),f'{snapshot.version}:{APP_BUILD}',CATALOG_REVISION,codes,tuple(tokens),include_gems)
         st.session_state.rows=rows;st.session_state.duplicates=duplicates
         st.session_state.matched=matched;st.session_state.applied_query=query;st.session_state.applied_tokens=tokens
+        st.session_state.representative=representative_item(matched,rows,query)
         st.session_state.applied_include_gems=include_gems
         st.session_state.applied_marker_gem_filter=marker_gem_filter
         st.session_state.applied_completed_only=completed_only
@@ -125,14 +127,6 @@ def show_gem_prices():
 with st.container(key='workspace',gap='xxsmall'):
     with st.container(key='toolbar',horizontal=True,vertical_alignment='center',gap='xsmall'):
         st.html('<div class="app-title">메랜 아이템검색</div>',width='content')
-        with st.popover('기본옵'):
-            matched=st.session_state.get('matched',pd.DataFrame())
-            if matched.empty:st.caption('검색 후 일치 품목의 기본옵을 볼 수 있어요.')
-            else:
-                names=matched[['itemCode','itemName','sheet','직업','reqLevel']].copy()
-                names['기본업횟']=matched['업횟']
-                names['기본스탯']=matched.apply(lambda r:format_stat_text({'base_'+s:number(r.get(label)) for s,label in BASE_COLUMNS.items()},'base'),axis=1)
-                st.dataframe(names.rename(columns={'itemCode':'코드','itemName':'품목','sheet':'부위','reqLevel':'레벨'}),hide_index=True,width='stretch',height=300)
         if st.button('보석값'):show_gem_prices()
         with st.popover('도움말'):
             st.write('궁수13: 정확값 / 궁수~13: 이하 / 궁수13~: 이상 / 궁수13~15: 구간')
@@ -147,13 +141,13 @@ with st.container(key='workspace',gap='xxsmall'):
             st.write('보석가는 달린 보석을 모두 포함합니다. 보석제외가는 판매가에서 필수·보조 보석값을 뺀 금액입니다. 별도 필수·보조 기준이 없으면 모든 보석을 인정합니다.')
             st.write('보석 누락·등급 미달·리버스 무보석은 보석 칸에 빨간 배경을 표시합니다. 보석 비중이 높으면 가격에 빨간 글씨를 표시합니다.')
             st.write('확인된 2분 이하 판매는 행 배경이 빨강입니다. 판매소요가 미확인이면 마우스를 올려 사유를 볼 수 있습니다.')
-            st.write('완료와 연결된 매물은 판매중 수집시각으로 정렬합니다. 새 검색·기록 선택은 목록 맨 위부터 시작합니다.')
+            st.write('시간 열은 판매완료의 실제 판매 시각, 판매중·만료의 등록 시각을 씁니다. 해당 시각이 없으면 수집 시각을 쓰고, 화면에 표시한 시간의 최신순으로 정렬합니다.')
             st.write('외부 검색페이지는 메랜지지가 지원하는 조건 범위로 열립니다.')
             st.caption('자료 갱신 시각: '+snapshot.updated_at+' · GitHub 읽기 전용')
             st.caption(APP_BUILD)
 
     with st.container(key='search_controls',gap=None):
-        history_area,search_area,filter_area,calculator_area=st.columns(4,gap='small',vertical_alignment='top',wrap=False)
+        history_area,search_area,filter_area,summary_area,calculator_area=st.columns(5,gap='small',vertical_alignment='top',wrap=False)
         with search_area.container(key='search_fields',gap='xxsmall'):
             st.text_input('이름',key='query',placeholder='아이템명 / 도적신발 / 신망토',on_change=request_search)
             fields=st.columns([1,1,1,.55],gap='xsmall',vertical_alignment='bottom',wrap=False)
@@ -171,7 +165,10 @@ with st.container(key='workspace',gap='xxsmall'):
             with st.container(horizontal=True,vertical_alignment='center',gap='xsmall'):
                 st.toggle('보석 포함 검색',key='packet_include_gems',on_change=request_search,help='모든 매물을 보석 포함 스탯으로 비교합니다. 스탯에 @를 붙이면 유보석 매물만 검색합니다.')
                 external_slot=st.empty()
-            applied_slot=st.empty()
+        with summary_area.container(key='representative_stats',gap='xxsmall'):
+            summary=render_basic_stats(st.session_state.get('representative'))
+            if summary:
+                st.html(summary)
         if st.session_state.history:
             with history_area.container(key='recent_searches',gap='xxsmall'):
                 st.html('<div class="recent-label">최근 검색</div>',width='content')
@@ -198,12 +195,6 @@ with st.container(key='workspace',gap='xxsmall'):
     if not matched.empty:
         link=search_page_url(matched,st.session_state.get('applied_tokens',[]))
         if link:external_slot.link_button('검색페이지 열기',link)
-        applied_parts=[st.session_state.get('applied_query','') or '전체 품목',*st.session_state.get('applied_tokens',[])]
-        if st.session_state.get('applied_include_gems'):applied_parts.append('보석 포함')
-        if st.session_state.get('applied_marker_gem_filter')=='무보석':applied_parts.append('무보석')
-        if st.session_state.get('applied_completed_only'):applied_parts.append('판매완료')
-        applied=' · '.join(applied_parts)
-        applied_slot.html('<div class="applied-query" title="'+escape(applied,quote=True)+'">'+escape(applied)+f' · {len(matched):,}품목</div>')
 
     rows=st.session_state.get('rows',pd.DataFrame())
     if not rows.empty:

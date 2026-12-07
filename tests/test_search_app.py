@@ -56,6 +56,10 @@ def test_search_history_pagination_and_no_market_api(tmp_path,monkeypatch):
     search('공116')
     assert len(app.session_state['rows'])==105
     assert not app.sidebar.button
+    stats = [element.value for element in app.get('html') if 'class="item-summary"' in element.value]
+    assert len(stats) == 1 and item['itemName'] in stats[0]
+    assert all(f'<dt>{label}</dt>' in stats[0] for label in ('공', '인트', '마력', '물방', '마방', 'MP', '기본 업횟'))
+    assert len(app.get('popover')) == 1  # 도움말
     assert app.button(key='history_0').label.endswith('공116')
     next(b for b in app.button if b.label=='다음').click().run()
     assert app.session_state['page']==2

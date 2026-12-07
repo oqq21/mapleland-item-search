@@ -195,9 +195,9 @@ def search_packet_data(active_path,completed_path,item_codes,tokens,include_gems
     active,completed,count=deduplicate_active_completed(active,completed)
     if active.empty and completed.empty:return pd.DataFrame(),count
     combined=pd.concat([f for f in (active,completed) if not f.empty],ignore_index=True)
-    event_time=combined['_sale_at'].fillna(combined['_captured_time'])
-    combined['_sort_time']=combined['_linked_active_at'].fillna(event_time) if '_linked_active_at' in combined else event_time
-    return combined.sort_values('_sort_time',ascending=False,kind='mergesort').reset_index(drop=True),count
+    event_time=combined['_sale_at'].where(combined.status.eq('completed'),combined['_registered_at'])
+    combined['_display_at']=event_time.fillna(combined['_captured_time'])
+    return combined.sort_values('_display_at',ascending=False,kind='mergesort').reset_index(drop=True),count
 
 
 def filter_display_rows(frame,status='전체',gem='전체',now=None):
@@ -230,13 +230,14 @@ def format_gem_text(row):return ', '.join(LABELS[g.stat]+'+'+str(g.value) for g 
 item_color_score=color_score
 item_color_key=color_key
 
-def format_packet_time(row):
+def format_packet_time(row,now=None):
     time_column='_sale_at' if row.get('status')=='completed' else '_registered_at'
-    t=pd.to_datetime(row.get(time_column),errors='coerce')
+    t=pd.to_datetime(row.get('_display_at',row.get(time_column)),errors='coerce')
     if pd.isna(t):t=pd.to_datetime(row.get('captured_at'),errors='coerce')
     if pd.isna(t):return ''
     if t.tzinfo is None:t=t.tz_localize('Asia/Seoul')
-    seconds=max(0,int((pd.Timestamp.now(tz='Asia/Seoul')-t).total_seconds()))
+    now=pd.Timestamp.now(tz='Asia/Seoul') if now is None else now
+    seconds=max(0,int((now-t).total_seconds()))
     return '방금전' if seconds<60 else f'{seconds//60}분전' if seconds<3600 else f'{seconds//3600}시간전' if seconds<86400 else f'{seconds//86400}일전'
 
 def format_sale_duration(row):
@@ -248,13 +249,14 @@ def format_sale_duration(row):
 
 def packet_view(frame,include_gems=False,prices=None,context=''):
     if frame.empty:return pd.DataFrame()
-    records=[];now=pd.Timestamp.now(tz='Asia/Seoul').tz_localize(None)
+    records=[];now=pd.Timestamp.now(tz='Asia/Seoul')
+    local_now=now.tz_localize(None)
     for row in frame.to_dict('records'):
         gems=evaluate_gems(row,prices or {},context)
         expiry=pd.to_datetime(row.get('_expiry_at',row.get('internal_time')),errors='coerce')
         completed=row.get('status')=='completed';seconds=row.get('_sale_duration_seconds')
         fast=completed and pd.notna(seconds) and number(seconds)<=120 and not row.get('_registration_assumed',False)
-        state='판매완료' if completed else '만료' if pd.notna(expiry) and expiry<=now else '판매중'
+        state='판매완료' if completed else '만료' if pd.notna(expiry) and expiry<=local_now else '판매중'
         price=number(row.get('unit_price'));cost=gems['recognized_gem_cost']
         body_price=price_in_man(price-cost)
         body_stats=format_stat_text(row);stats=body_stats;stats_html=escape(body_stats)
@@ -275,7 +277,7 @@ def packet_view(frame,include_gems=False,prices=None,context=''):
                 stats_html, _, tail=stats_html.rpartition(' ')
             stats_html=(stats_html+' ').lstrip()+f'<span class="stat-tail">{tail}{marker}</span>'
         name=str(row.get('itemName',''))
-        records.append({'상태':state,'시간':format_packet_time(row),'판매소요':format_sale_duration(row),'아이템':name,
+        records.append({'상태':state,'시간':format_packet_time(row,now),'판매소요':format_sale_duration(row),'아이템':name,
             '총스탯':stats,'_총스탯HTML':stats_html,
             '판매가(만)':price_in_man(price),'보석제외가(만)':body_price,'보석':gems['gem_text'],'보석가(만)':price_in_man(cost),
             '_보석가격경고':gems['gem_ratio_warning'],'_차액경고':gems['has_gems'] and body_price<=0,

@@ -178,10 +178,28 @@ def test_external_search_is_a_plain_link():
     f=pd.DataFrame([{'itemCode':1452000,'sheet':'활'}])
     assert search_page_url(f,['공116'])=='https://mapleland.gg/item/1452000?lowincPAD=116&highincPAD=116'
 
-def test_sql_pushdown_and_linked_sort_on_real_parquet_shape(tmp_path):
+def test_sql_pushdown_and_visible_time_sort_on_real_parquet_shape(tmp_path):
     active=pd.DataFrame([row(itemCode=1072000,total_DEX=10),row(itemCode=1072001,total_DEX=11,captured_at='2026-11-10 10:00:30')])
     completed=pd.DataFrame([row(itemCode=1072000,total_DEX=10,status='completed',captured_at='2026-11-10 10:01:05',internal_time='2026-11-10 10:01:00')])
     a=tmp_path/'a.parquet';c=tmp_path/'c.parquet';active.to_parquet(a);completed.to_parquet(c)
     found,_=search_packet_data(a,c,[1072000,1072001],['덱10~11'])
-    assert found.itemCode.tolist()==[1072001,1072000]
-    assert found.iloc[1]['_sale_duration_seconds']==60
+    assert found.itemCode.tolist()==[1072000,1072001]
+    assert found.iloc[0]['_sale_duration_seconds']==60
+
+
+def test_registration_age_controls_sort_even_when_older_listing_was_collected_later(tmp_path):
+    now=pd.Timestamp.now(tz='Asia/Seoul').tz_localize(None).floor('s')
+    older=now-pd.Timedelta(days=3,hours=4)
+    newer=now-pd.Timedelta(days=1,hours=4)
+    active=pd.DataFrame([
+        row(list_no=1,listing_days=3,captured_at=older+pd.Timedelta(days=2,hours=22),
+            internal_time=older+pd.Timedelta(days=3)),
+        row(list_no=2,listing_days=1,captured_at=newer+pd.Timedelta(minutes=30),
+            internal_time=newer+pd.Timedelta(days=1)),
+        row(list_no=3,captured_at=now-pd.Timedelta(hours=1),internal_time=None),
+    ])
+    path=tmp_path/'active.parquet'
+    active.to_parquet(path)
+    found,_=search_packet_data(path,tmp_path/'missing.parquet',[1072144],[])
+    assert found.list_no.tolist()==[3,2,1]
+    assert packet_view(found)['시간'].tolist()==['1시간전','1일전','3일전']
