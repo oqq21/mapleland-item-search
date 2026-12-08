@@ -116,7 +116,7 @@ def gem_profile(sheet: str, job: str, gems: tuple[Gem,...], context=''):
             return frozenset({'INT'}),frozenset({'HP','EVA','LUK'}),True
         actual_job=job if known_job else context
         if actual_job=='전사': pair=({'STR','DEX','ACC'},set())
-        elif actual_job=='법사': pair=({'INT','LUK'},{'HP','EVA'})
+        elif actual_job=='법사': pair=({'INT','LUK'},{'HP','EVA','SPEED'} if sheet=='신발' else {'HP','EVA'})
         elif actual_job in {'궁수','해적'}: pair=({'STR','DEX'},{'HP','EVA'})
         elif actual_job=='섀도어' or (actual_job=='도적' and context=='섀도어'): pair=({'STR','DEX','LUK'},set())
         elif actual_job in {'도적','나로'}: pair=({'DEX','LUK'},{'HP','EVA'})

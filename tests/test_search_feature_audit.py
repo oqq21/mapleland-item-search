@@ -10,7 +10,7 @@ from your_app.gui.search_table import render_table
 @pytest.mark.parametrize('sheet,job,context,required,optional',[
     ('신발','전사','',{'STR','DEX','ACC'},set()),
     ('장갑','법사','',{'INT','LUK'},{'HP','EVA'}),
-    ('신발','법사','',{'INT','LUK'},{'HP','EVA'}),
+    ('신발','법사','',{'INT','LUK'},{'HP','EVA','SPEED'}),
     ('전신','궁수','',{'STR','DEX'},{'HP','EVA'}),
     ('장갑','도적','',{'DEX','LUK'},{'HP','EVA'}),
     ('신발','도적','섀도어',{'STR','DEX','LUK'},set()),
@@ -71,6 +71,13 @@ def test_optional_grade_and_useless_gem_do_not_invalidate_valid_armor():
     assert result['gem_valid'] and '(HP<b class="gem-lower">20</b>)' in result['gem_html']
     useless=evaluate_gems(row(option_codes='26008,26011,26010',unit_price=200_000_000),{'26010':99_000_000})
     assert useless['gem_valid'] and useless['recognized_gem_cost']==6_750_000
+
+
+def test_catalog_mage_shoes_include_speed_in_gem_value():
+    shoes = row(itemCode=1072209, 직업='법사', option_codes='26009,26010,16004', unit_price=100_000_000)
+    result = evaluate_gems(shoes, {'16004': 10_000_000})
+    assert result['gem_valid'] and result['recognized_gem_cost'] == 18_250_000
+    assert 'style="color:#006b3c" title="중급">(이속' in result['gem_html']
 
 
 def test_only_recognized_gems_count_in_displayed_cost_and_deduction():

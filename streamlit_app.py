@@ -23,7 +23,7 @@ from your_app.gui.compact_layout import COMPACT_CSS
 ROOT=Path(__file__).resolve().parent
 CATALOG_PATH=ROOT/'resources/item_catalog.json'
 CATALOG_REVISION=CATALOG_PATH.stat().st_mtime_ns
-APP_BUILD="2026-12-07-search-v24-item-stats-time"
+APP_BUILD="2026-12-08-search-v25-basic-stats"
 st.set_page_config(page_title="메랜 아이템검색",layout="wide",initial_sidebar_state="collapsed")
 st.html(COMPACT_CSS)
 st.html('<script>'+(ROOT/'your_app/gui/korean_input.js').read_text(encoding='utf-8')+'</script>',unsafe_allow_javascript=True)
@@ -138,7 +138,7 @@ with st.container(key='workspace',gap='xxsmall'):
             st.write('법사=인트+럭+마력. 마·인·인트=합마. 법신=추가 인트+럭+마력.')
             st.write('노작=남은 업횟이 기본 업횟과 같음. 완작·업6·작5도 검색할 수 있습니다.')
             st.write('보석 옵션명은 필수 파랑, 보조 초록, 그 외 회색입니다. 상급 숫자는 파랑, 중·하급 숫자는 빨강입니다.')
-            st.write('보석가는 달린 보석을 모두 포함합니다. 보석제외가는 판매가에서 필수·보조 보석값을 뺀 금액입니다. 별도 필수·보조 기준이 없으면 모든 보석을 인정합니다.')
+            st.write('보석가는 필수·보조 보석값입니다. 법사 신발은 이속도 보조옵입니다. 별도 필수·보조 기준이 없으면 모든 보석을 인정합니다.')
             st.write('보석 누락·등급 미달·리버스 무보석은 보석 칸에 빨간 배경을 표시합니다. 보석 비중이 높으면 가격에 빨간 글씨를 표시합니다.')
             st.write('확인된 2분 이하 판매는 행 배경이 빨강입니다. 판매소요가 미확인이면 마우스를 올려 사유를 볼 수 있습니다.')
             st.write('시간 열은 판매완료의 실제 판매 시각, 판매중·만료의 등록 시각을 씁니다. 해당 시각이 없으면 수집 시각을 쓰고, 화면에 표시한 시간의 최신순으로 정렬합니다.')
@@ -147,7 +147,7 @@ with st.container(key='workspace',gap='xxsmall'):
             st.caption(APP_BUILD)
 
     with st.container(key='search_controls',gap=None):
-        history_area,search_area,filter_area,summary_area,calculator_area=st.columns(5,gap='small',vertical_alignment='top',wrap=False)
+        history_area,search_area,filter_area,calculator_area=st.columns(4,gap='small',vertical_alignment='top',wrap=False)
         with search_area.container(key='search_fields',gap='xxsmall'):
             st.text_input('이름',key='query',placeholder='아이템명 / 도적신발 / 신망토',on_change=request_search)
             fields=st.columns([1,1,1,.55],gap='xsmall',vertical_alignment='bottom',wrap=False)
@@ -165,7 +165,6 @@ with st.container(key='workspace',gap='xxsmall'):
             with st.container(horizontal=True,vertical_alignment='center',gap='xsmall'):
                 st.toggle('보석 포함 검색',key='packet_include_gems',on_change=request_search,help='모든 매물을 보석 포함 스탯으로 비교합니다. 스탯에 @를 붙이면 유보석 매물만 검색합니다.')
                 external_slot=st.empty()
-        with summary_area.container(key='representative_stats',gap='xxsmall'):
             summary=render_basic_stats(st.session_state.get('representative'))
             if summary:
                 st.html(summary)

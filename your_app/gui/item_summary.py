@@ -2,8 +2,12 @@
 from html import escape
 
 from your_app.common.query_utils import _normalize_search_text
-from your_app.domain.search_rules import LABELS, number
-from your_app.processing.packet_search import BASE_COLUMNS
+from your_app.domain.search_rules import number
+
+BASIC_STATS = (
+    ('공', '공'), ('마', '마'), ('힘', '힘'), ('덱', '덱'),
+    ('인트', '인'), ('럭', '럭'), ('명중', '명'),
+)
 
 
 def representative_item(matched, rows, query):
@@ -20,28 +24,11 @@ def representative_item(matched, rows, query):
 
 
 def render_basic_stats(item):
-    heading = '<div class="item-summary-label">대표 기본옵</div>'
     if item is None:
         return ''
-
-    level = number(item.get('reqLevel'), -1)
-    name = escape(str(item['itemName']))
-    level_html = f'<span class="item-summary-level">{level}제</span>' if level >= 0 else ''
-    if 1_000_000 <= number(item.get('itemCode')) < 2_000_000:
-        fields = [('명중' if s == 'ACC' else LABELS[s], BASE_COLUMNS[s]) for s in (
-            'PAD', 'MAD', 'STR', 'DEX', 'INT', 'LUK', 'ACC', 'EVA',
-            'SPEED', 'JUMP', 'PDD', 'MDD', 'HP', 'MP',
-        )]
-        fields.append(('기본 업횟', '업횟'))
-        cells = []
-        for label, field in fields:
-            value = number(item.get(field), None)
-            muted = ' item-stat-muted' if value in (None, 0) else ''
-            cells.append(f'<div class="item-stat{muted}"><dt>{escape(label)}</dt>'
-                         f'<dd>{value if value is not None else "—"}</dd></div>')
-        stats = f'<dl class="item-summary-grid">{"".join(cells)}</dl>'
-    else:
-        stats = '<div class="item-summary-note">기본 장비 스탯 없음</div>'
-    return (f'<section class="item-summary" aria-label="대표 아이템 기본옵">{heading}'
-            f'<div class="item-summary-title"><strong>{name}</strong>{level_html}</div>'
-            f'{stats}</section>')
+    stats = [f'<span>{label}{value}</span>' for label, field in BASIC_STATS
+             if (value := number(item.get(field)))]
+    if not stats:
+        return ''
+    name = escape(str(item['itemName']), quote=True)
+    return f'<div class="item-summary" aria-label="대표 아이템 기본옵" title="{name}">{" ".join(stats)}</div>'
