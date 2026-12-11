@@ -23,7 +23,7 @@ from your_app.gui.compact_layout import COMPACT_CSS
 ROOT=Path(__file__).resolve().parent
 CATALOG_PATH=ROOT/'resources/item_catalog.json'
 CATALOG_REVISION=CATALOG_PATH.stat().st_mtime_ns
-APP_BUILD="2026-12-08-search-v25-basic-stats"
+APP_BUILD="2026-12-11-search-v26-history-order"
 st.set_page_config(page_title="메랜 아이템검색",layout="wide",initial_sidebar_state="collapsed")
 st.html(COMPACT_CSS)
 st.html('<script>'+(ROOT/'your_app/gui/korean_input.js').read_text(encoding='utf-8')+'</script>',unsafe_allow_javascript=True)
@@ -55,6 +55,7 @@ for key,allowed in {'status_filter':{'전체','판매완료'},'gem_filter':{'전
 def restore_history(index):
     h=st.session_state.history[index]
     for k in ('query','stat1','stat2','stat3','packet_include_gems'):st.session_state[k]=h[k]
+    st.session_state.replaying_history=True
     request_search()
 
 def history_label(entry):
@@ -76,6 +77,7 @@ def request_search():
 search_feedback=st.empty()
 if st.session_state.request_search:
     st.session_state.request_search=False
+    replaying_history=st.session_state.pop('replaying_history',False)
     try:
         query,tokens,markers=split_search_markers(st.session_state.query,(st.session_state[k] for k in ('stat1','stat2','stat3')))
         conditions=parse_tokens(tokens)
@@ -104,8 +106,9 @@ if st.session_state.request_search:
         st.session_state.result_gem_prices=prices
         st.session_state.elapsed=time.perf_counter()-started
         st.session_state.searched=True;st.session_state.page=1;st.session_state.generation+=1
-        saved={k:st.session_state[k] for k in ('query','stat1','stat2','stat3','packet_include_gems')}
-        st.session_state.history=([saved]+[h for h in st.session_state.history if h!=saved])[:9]
+        if not replaying_history:
+            saved={k:st.session_state[k] for k in ('query','stat1','stat2','stat3','packet_include_gems')}
+            st.session_state.history=([saved]+[h for h in st.session_state.history if h!=saved])[:9]
         st.session_state.pop('search_error',None)
     except (ValueError,KeyError,IndexError) as exc:
         st.session_state.search_error=str(exc)

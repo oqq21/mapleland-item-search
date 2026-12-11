@@ -66,8 +66,15 @@ def test_search_history_pagination_and_no_market_api(tmp_path,monkeypatch):
     assert app.session_state['page']==2
     search('공117')
     assert app.session_state['page']==1 and len(app.session_state['rows'])==1
+    assert [h['stat1'] for h in app.session_state['history']]==['공117','공116']
+    app.text_input(key='stat1').set_value('공114')
     app.button(key='history_1').click().run()
     assert app.session_state['page']==1 and len(app.session_state['rows'])==105
+    assert [h['stat1'] for h in app.session_state['history']]==['공117','공116']
+    search('공115')
+    assert [h['stat1'] for h in app.session_state['history']]==['공115','공117','공116']
+    search('공116')
+    assert [h['stat1'] for h in app.session_state['history']]==['공116','공115','공117']
     search('공>116')
     assert app.error and not app.exception
 
